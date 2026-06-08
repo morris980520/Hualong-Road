@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天文奇觀 - 數字推盤遊戲</title>
+    <style>
+        :root {
+            --size: 4;
+            --tile-size: 75px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0d0c1d;
+            font-family: "Helvetica Neue", Helvetica, Arial, "Microsoft JhengHei", sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* 遊戲主容器（16:9 比例，完美適配背景圖） */
+        .game-container {
+            width: 1024px;
+            height: 576px;
+            max-width: 100vw;
+            max-height: 56.25vw;
+            position: relative;
+            background-image: url('https://image.pollinations.ai/prompt/A%20beautiful%20and%20mystical%20observatory%20or%20library%20interior%20background%20for%20a%20game.%20The%20room%20is%20filled%20with%20wooden%20bookshelves%20packed%20with%20ancient%20books,%20globes,%20and%20astrological%20instruments.%20On the right side, there is a large bronze astronomical telescope pointed towards a big arched window. Through the window, a breathtaking view of a colorful swirling galaxy and starry night sky is visible. In the center, there is a raised stone circular dais with glowing cyan neon mechanical gears floating around it. The lighting is warm from candles and magical from the starlight.?width=1024&height=576&nologo=true');
+            background-size: cover;
+            background-position: center;
+            box-shadow: 0 25px 70px rgba(0,0,0,0.8);
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* 畫面通用樣式 */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* ================= 主選單畫面 ================= */
+        #menu-screen {
+            background: rgba(0, 0, 0, 0.2);
+        }
+
+        .menu-panel {
+            background: rgba(15, 23, 42, 0.75);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 242, 254, 0.25);
+            border-radius: 20px;
+            padding: 25px 40px;
+            width: 380px;
+            text-align: center;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+            transform: translateY(-20px);
+        }
+
+        .game-title {
+            color: #00f2fe;
+            font-size: 32px;
+            margin: 0 0 5px 0;
+            font-weight: bold;
+            text-shadow: 0 0 15px rgba(0, 242, 254, 0.6);
+            letter-spacing: 2px;
+        }
+
+        .game-subtitle {
+            color: #94a3b8;
+            font-size: 14px;
+            margin: 0 0 20px 0;
+        }
+
+        .level-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 5px;
+        }
+
+        .menu-btn {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #f8fafc;
+            padding: 11px;
+            font-size: 15px;
+            font-weight: 500;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            width: 100%;
+        }
+
+        .menu-btn:hover {
+            background: linear-gradient(135deg, rgba(0, 242, 254, 0.3), rgba(79, 172, 254, 0.3));
+            border-color: #00f2fe;
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.4);
+            transform: translateY(-1px);
+        }
+
+        /* 下方功能列 */
+        .bottom-bar {
+            position: absolute;
+            bottom: 25px;
+            display: flex;
+            gap: 15px;
+        }
+
+        .sub-btn {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #cbd5e1;
+            padding: 8px 18px;
+            font-size: 13px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+            backdrop-filter: blur(5px);
+        }
+
+        .sub-btn:hover {
+            color: #fff;
+            border-color: #fff;
+            background: rgba(30, 41, 59, 0.9);
+        }
+
+        /* ================= 遊戲進行畫面 ================= */
+        #game-screen {
+            background: rgba(10, 10, 25, 0.55);
+            backdrop-filter: blur(12px); /* 遊戲時背景呈現漂亮的毛玻璃感 */
+        }
+
+        .game-header {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            color: #fff;
+            padding: 0 10px;
+        }
+
+        .level-indicator {
+            font-size: 20px;
+            color: #00f2fe;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(0, 242, 254, 0.5);
+        }
+
+        .score-box {
+            font-size: 15px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 6px 15px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* 遊戲盤面結構 */
+        .board {
+            display: grid;
+            grid-template-columns: repeat(var(--size), var(--tile-size));
+            grid-template-rows: repeat(var(--size), var(--tile-size));
+            gap: 8px;
+            padding: 15px;
+            background: rgba(15, 23, 42, 0.6);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        /* 數字方塊（科技半透明質感） */
+        .tile {
+            background: rgba(255, 255, 255, 0.08);
+            color: #ffffff;
+            font-size: calc(var(--tile-size) * 0.4);
+            font-weight: bold;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 10px;
+            cursor: pointer;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: inset 0 1px 1px rgba(255,255,255,0.2);
+            transition: background 0.2s, transform 0.05s, border-color 0.2s;
+            user-select: none;
+        }
+
+        .tile:hover:not(.empty) {
+            background: linear-gradient(135deg, rgba(0, 242, 254, 0.25), rgba(79, 172, 254, 0.25));
+            border-color: rgba(0, 242, 254, 0.7);
+            box-shadow: 0 0 10px rgba(0, 242, 254, 0.3);
+        }
+
+        .tile:active:not(.empty) {
+            transform: scale(0.95);
+        }
+
+        .tile.empty {
+            background: transparent;
+            border: none;
+            box-shadow: none;
+            cursor: default;
+        }
+
+        /* 頂部/功能控制按鈕 */
+        .ctrl-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #fff;
+            padding: 7px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: 0.2s;
+        }
+
+        .ctrl-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: #fff;
+        }
+
+        /* 勝利彈窗 */
+        .win-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.85);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .win-panel {
+            text-align: center;
+            animation: scaleUp 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .win-title {
+            color: #4ade80;
+            font-size: 36px;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(74, 222, 128, 0.4);
+        }
+
+        .win-text {
+            color: #94a3b8;
+            font-size: 16px;
+            margin-bottom: 25px;
+        }
+
+        @keyframes scaleUp {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    
+    <div id="menu-screen" class="screen active">
+        <div class="menu-panel">
+            <h1 class="game-title">數字推盤</h1>
+            <p class="game-subtitle">觀星大師的邏輯考驗</p>
+            
+            <div class="level-list">
+                <button class="menu-btn" onclick="startLevel(3, '第一關：新手入門')">第一關：新手入門 (3x3)</button>
+                <button class="menu-btn" onclick="startLevel(4, '第二關：星際穿越')">第二關：星際穿越 (4x4)</button>
+                <button class="menu-btn" onclick="startLevel(5, '第三關：銀河迷航')">第三關：銀河迷航 (5x5)</button>
+                <button class="menu-btn" onclick="startLevel(6, '第四關：黑洞考驗')">第四關：黑洞考驗 (6x6)</button>
+                <button class="menu-btn" onclick="startLevel(7, '第五關：終極宇宙')">第五關：終極宇宙 (7x7)</button>
+            </div>
+        </div>
+        
+        <div class="bottom-bar">
+            <button class="sub-btn" onclick="alert('【玩法說明】\n點擊與空格相鄰的數字方塊，即可將它滑入空格中。將所有數字由左至右、由上至下依序排列（最後一格留空）即可恢復星空秩序！')">玩法說明</button>
+            <button class="sub-btn" onclick="alert('已經是最新版本 V2.0 囉！')">檢查更新</button>
+        </div>
+    </div>
+
+    <div id="game-screen" class="screen">
+        <div class="game-header">
+            <button class="ctrl-btn" onclick="backToMenu()">返回選單</button>
+            <div id="level-title" class="level-indicator">遊戲關卡</div>
+            <div id="move-count" class="score-box">步數: 0</div>
+        </div>
+
+        <div id="puzzle-board" class="board"></div>
+        
+        <div style="margin-top: 20px;">
+            <button class="ctrl-btn" style="background: rgba(0, 242, 254, 0.15); border-color: rgba(0, 242, 254, 0.4);" onclick="resetGame()">重新洗牌</button>
+        </div>
+    </div>
+
+    <div id="win-overlay" class="win-overlay">
+        <div class="win-panel">
+            <h2 class="win-title">✨ 星空秩序恢復 ✨</h2>
+            <p id="win-summary" class="win-text">您總共花了 0 步完成挑戰！</p>
+            <button class="menu-btn" style="width: auto; padding: 12px 40px;" onclick="backToMenu()">返回主選單</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const menuScreen = document.getElementById('menu-screen');
+    const gameScreen = document.getElementById('game-screen');
+    const board = document.getElementById('puzzle-board');
+    const moveDisplay = document.getElementById('move-count');
+    const levelTitle = document.getElementById('level-title');
+    const winOverlay = document.getElementById('win-overlay');
+    const winSummary = document.getElementById('win-summary');
+
+    let size = 4;
+    let tiles = [];
+    let moves = 0;
+    let isGameActive = false;
+
+    // 進入關卡
+    function startLevel(gridSize, title) {
+        size = gridSize;
+        levelTitle.textContent = title;
+        
+        // 根據地圖大小動態調整格子尺寸
+        let tileSize = 75;
+        if (size === 5) tileSize = 62;
+        if (size === 6) tileSize = 52;
+        if (size === 7) tileSize = 45;
+        document.documentElement.style.setProperty('--tile-size', tileSize + 'px');
+        document.documentElement.style.setProperty('--size', size);
+
+        menuScreen.classList.remove('active');
+        gameScreen.classList.add('active');
+
+        resetGame();
+    }
+
+    // 返回選單
+    function backToMenu() {
+        winOverlay.style.display = 'none';
+        gameScreen.classList.remove('active');
+        menuScreen.classList.add('active');
+    }
+
+    // 重置關卡
+    function resetGame() {
+        tiles = Array.from({length: size * size - 1}, (_, i) => i + 1);
+        tiles.push(0); // 0 代表空格
+
+        moves = 0;
+        moveDisplay.textContent = `步數: ${moves}`;
+        winOverlay.style.display = 'none';
+        isGameActive = true;
+
+        shuffleTiles();
+        renderBoard();
+    }
+
+    // 逆向步法打亂演算法（確保 100% 可解）
+    function shuffleTiles() {
+        let emptyIndex = tiles.indexOf(0);
+        const shuffleSteps = size * size * 30; 
+        
+        for (let i = 0; i < shuffleSteps; i++) {
+            const validMoves = [];
+            const row = Math.floor(emptyIndex / size);
+            const col = emptyIndex % size;
+
+            if (row > 0) validMoves.push(emptyIndex - size); 
+            if (row < size - 1) validMoves.push(emptyIndex + size); 
+            if (col > 0) validMoves.push(emptyIndex - 1); 
+            if (col < size - 1) validMoves.push(emptyIndex + 1); 
+
+            const randomMove = validMoves[Math.floor(Math.random() * validMoves.length)];
+            tiles[emptyIndex] = tiles[randomMove];
+            tiles[randomMove] = 0;
+            emptyIndex = randomMove;
+        }
+    }
+
+    // 渲染方塊
+    function renderBoard() {
+        board.innerHTML = '';
+        tiles.forEach((value, index) => {
+            const tile = document.createElement('div');
+            tile.className = value === 0 ? 'tile empty' : 'tile';
+            tile.textContent = value === 0 ? '' : value;
+            if (value !== 0) {
+                tile.addEventListener('click', () => handleTileClick(index));
+            }
+            board.appendChild(tile);
+        });
+    }
+
+    // 點擊滑動邏輯
+    function handleTileClick(index) {
+        if (!isGameActive) return;
+
+        const emptyIndex = tiles.indexOf(0);
+        const tileRow = Math.floor(index / size);
+        const tileCol = index % size;
+        const emptyRow = Math.floor(emptyIndex / size);
+        const emptyCol = emptyIndex % size;
+
+        // 計算曼哈頓距離，只能移動相鄰的方塊
+        const isNeighbor = (Math.abs(tileRow - emptyRow) + Math.abs(tileCol - emptyCol)) === 1;
+
+        if (isNeighbor) {
+            tiles[emptyIndex] = tiles[index];
+            tiles[index] = 0;
+            
+            moves++;
+            moveDisplay.textContent = `步數: ${moves}`;
+            
+            renderBoard();
+            checkWin();
+        }
+    }
+
+    // 判斷勝利
+    function checkWin() {
+        for (let i = 0; i < tiles.length - 1; i++) {
+            if (tiles[i] !== i + 1) return;
+        }
+        if (tiles[tiles.length - 1] === 0) {
+            isGameActive = false;
+            winSummary.textContent = `您總共花了 ${moves} 步完成挑戰！`;
+            setTimeout(() => {
+                winOverlay.style.display = 'flex';
+            }, 300);
+        }
+    }
+</script>
+
+</body>
+</html>
